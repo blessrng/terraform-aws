@@ -1,0 +1,124 @@
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+provider "aws" {
+  region  = "eu-central-1"
+  profile = "cloud-lab"
+}
+
+resource "aws_vpc" "lab" {
+  cidr_block           = "10.20.0.0/16"
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
+  tags = {
+    Name = "terraform-lab-vpc"
+  }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.lab.id
+  cidr_block              = "10.20.1.0/24"
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "terraform-lab-public-subnet"
+  }
+}
+resource "aws_internet_gateway" "lab" {
+  vpc_id = aws_vpc.lab.id
+
+  tags = {
+    Name = "terraform-lab-igw"
+  }
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.lab.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.lab.id
+  }
+
+  tags = {
+    Name = "terraform-lab-public-rt"
+  }
+}
+
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+variable "allowed_ssh_cidr" {
+  description = "IPv4 address range permitted to SSH into EC2"
+  type        = string
+}
+
+resource "aws_security_group" "ec2" {
+  name        = "terraform-lab-ec2-sg"
+  description = "Firewall for the Terraform lab EC2 instance"
+  vpc_id      = aws_vpc.lab.id
+
+  tags = {
+    Name = "terraform-lab-ec2-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ssh" {
+  security_group_id = aws_security_group.ec2.id
+  cidr_ipv4         = var.allowed_ssh_cidr
+  from_port         = 22
+  to_port           = 22
+  ip_protocol       = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "all_ipv4" {
+  security_group_id = aws_security_group.ec2.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
+data "aws_ssm_parameter" "ubuntu_ami" {
+  name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
+}
+
+resource "aws_instance" "web" {
+  ami                         = data.aws_ssm_parameter.ubuntu_ami.value
+  instance_type               = "t4g.micro"
+  subnet_id                   = aws_subnet.public.id
+  vpc_security_group_ids      = [aws_security_group.ec2.id]
+  key_name                    = "cloud-lab-key"
+  associate_public_ip_address = true
+  user_data                   = file("${path.module}/user-data.sh")
+  user_data_replace_on_change = true
+
+  root_block_device {
+    volume_size = 8
+    volume_type = "gp3"
+  }
+
+  tags = {
+    Name = "terraform-lab-web"
+  }
+  depends_on = [
+    aws_route_table_association.public
+  ]
+}
+
+output "ec2_public_ip" {
+  description = "Public IPv4 address of our EC2 instance"
+  value       = aws_instance.web.public_ip
+}
+resource "aws_vpc_security_group_ingress_rule" "http" {
+  security_group_id = aws_security_group.ec2.id
+  cidr_ipv4         = var.allowed_ssh_cidr
+  from_port         = 8080
+  to_port           = 8080
+  ip_protocol       = "tcp"
+}
