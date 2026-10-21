@@ -8,7 +8,7 @@ terraform {
 }
 
 provider "aws" {
-  region = "eu-centrral-1"
+  region = 123"eu-central-1"
 }
 
 resource "aws_vpc" "lab" {
