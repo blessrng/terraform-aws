@@ -1,0 +1,40 @@
+name: Docker CI
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/docker.yml"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t cloud-app:ci-test ./app
+
+      - name: Start application
+        run: docker run -d --name cloud-ci-test -p 8080:8000 cloud-app:ci-test
+
+      - name: Test application
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent http://localhost:8080/health; then
+              curl --fail --silent http://localhost:8080/
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs cloud-ci-test
