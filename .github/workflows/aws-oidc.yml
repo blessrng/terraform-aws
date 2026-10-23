@@ -43,3 +43,6 @@ jobs:
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
+        
+      - name: Test EC2 permissions
+        run: aws ec2 describe-instances --region eu-central-1
