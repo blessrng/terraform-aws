@@ -25,6 +25,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::156192248524:role/github-actions-oidc-lab
           aws-region: eu-central-1
+          disable-retry: true
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
