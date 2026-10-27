@@ -1,5 +1,4 @@
 name: Deploy to EC2
-shell: bash
 
 on:
   workflow_dispatch:
@@ -20,6 +19,7 @@ jobs:
           aws-region: eu-central-1
 
       - name: Send SSM command
+        shell: bash
         env:
           INSTANCE_ID: i-04f137bbf3ba55cc1
         run: |
