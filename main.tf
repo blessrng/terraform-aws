@@ -11,6 +11,11 @@ provider "aws" {
   region = "eu-central-1"
 }
 
+resource "aws_iam_instance_profile" "ec2_ssm" {
+  name = "terraform-lab-ec2-ssm-profile"
+  role = "terraform-lab-ec2-ssm"
+}
+
 resource "aws_vpc" "lab" {
   cidr_block           = "10.20.0.0/16"
   enable_dns_support   = true
@@ -96,6 +101,7 @@ resource "aws_instance" "web" {
   associate_public_ip_address = true
   user_data                   = file("${path.module}/user-data.sh")
   user_data_replace_on_change = true
+  iam_instance_profile        = aws_iam_instance_profile.ec2_ssm.name
 
   root_block_device {
     volume_size = 8
