@@ -1,0 +1,28 @@
+name: Deploy to EC2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::156192248524:role/github-actions-oidc-lab
+          aws-region: eu-central-1
+
+      - name: Send SSM command
+        env:
+          INSTANCE_ID: i-04f137bbf3ba55cc1
+        run: |
+          aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters 'commands=["echo Hello from GitHub Actions"]'
