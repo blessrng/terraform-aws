@@ -99,7 +99,9 @@ resource "aws_instance" "web" {
   vpc_security_group_ids      = [aws_security_group.ec2.id]
   key_name                    = "cloud-lab-key"
   associate_public_ip_address = true
-  user_data                   = file("${path.module}/user-data.sh")
+  user_data = templatefile("${path.module}/user-data.sh", {
+    deploy_script = file("${path.module}/deploy-app.sh")
+  })
   user_data_replace_on_change = true
   iam_instance_profile        = aws_iam_instance_profile.ec2_ssm.name
 
