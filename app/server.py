@@ -10,7 +10,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/":
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(b"Hello from Cloud CI!")
+            self.wfile.write(b"Hello debich")
         else:
             self.send_response(404)
             self.end_headers()
