@@ -8,6 +8,7 @@ on:
       - "*.tf"
       - ".terraform.lock.hcl"
       - ".github/workflows/terraform.yml"
+  workflow_dispatch:
 
 permissions:
   id-token: write
