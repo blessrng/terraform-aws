@@ -77,7 +77,13 @@ jobs:
 
       - name: Show saved plan
         run: terraform show -no-color tfplan
+      
+      - name: Reject destructive changes
+        run: |
+          terraform show -json tfplan | jq -e '
+            [.resource_changes[]?.change.actions
+              | select(index("delete") != null)] | length == 0
+          '
 
       - name: Apply saved plan
-        if: ${{ false }}
         run: terraform apply -input=false -lock-timeout=60s tfplan
