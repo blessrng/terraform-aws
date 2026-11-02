@@ -19,6 +19,25 @@ permissions:
   contents: read
 
 jobs:
+  validate:
+    name: Validate Terraform
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Check formatting
+        run: terraform fmt -check
+
+      - name: Initialize without backend
+        run: terraform init -backend=false -input=false
+
+      - name: Validate configuration
+        run: terraform validate
   plan:
     name: Terraform Plan
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -53,22 +72,3 @@ jobs:
         env:
           TF_VAR_allowed_ssh_cidr: "127.0.0.1/32"
         run: terraform plan -input=false -lock-timeout=60s
-  validate:
-    name: Validate Terraform
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Terraform
-        uses: hashicorp/setup-terraform@v3
-
-      - name: Check formatting
-        run: terraform fmt -check
-
-      - name: Initialize without backend
-        run: terraform init -backend=false -input=false
-
-      - name: Validate configuration
-        run: terraform validate
