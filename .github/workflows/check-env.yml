@@ -1,0 +1,27 @@
+name: Check Environment OIDC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: infrastructure-production
+
+    steps:
+      - name: Inspect OIDC subject
+        shell: bash
+        run: |
+          RESPONSE=$(curl --silent --show-error --fail \
+            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
+
+          TOKEN=$(echo "$RESPONSE" | jq -r '.value')
+
+          PAYLOAD=$(echo "$TOKEN" | cut -d '.' -f 2 | tr '_-' '/+')
+
+          echo "$PAYLOAD" | base64 --decode | jq '{sub, aud}'
