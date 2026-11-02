@@ -2,22 +2,56 @@ name: Terraform Apply
 
 on:
   workflow_dispatch:
+    inputs:
+      allowed_ssh_cidr:
+        description: "IPv4 CIDR allowed to access EC2 (e.g. 203.0.113.10/32)"
+        required: true
+        type: string
+      confirmation:
+        description: "Type APPLY to confirm infrastructure changes"
+        required: true
+        type: string
 
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: terraform-infrastructure
+  cancel-in-progress: false
+
 jobs:
-  verify-identity:
+  apply:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY'
     runs-on: ubuntu-latest
     environment: infrastructure-production
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::156192248524:role/github-terraform-apply-lab
           aws-region: eu-central-1
 
-      - name: Verify assumed identity
-        run: aws sts get-caller-identity
+      - name: Initialize Terraform
+        run: terraform init -input=false
+
+      - name: Validate Terraform
+        run: terraform validate
+
+      - name: Generate saved plan
+        env:
+          TF_VAR_allowed_ssh_cidr: ${{ inputs.allowed_ssh_cidr }}
+        run: terraform plan -input=false -out=tfplan -lock-timeout=60s
+
+      - name: Show saved plan
+        run: terraform show -no-color tfplan
+
+      - name: Apply saved plan
+        run: terraform apply -input=false -lock-timeout=60s tfplan
