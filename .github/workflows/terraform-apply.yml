@@ -44,6 +44,31 @@ jobs:
 
       - name: Validate Terraform
         run: terraform validate
+      
+      - name: Validate SSH CIDR
+        env:
+          SSH_CIDR: ${{ inputs.allowed_ssh_cidr }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ipaddress
+          import os
+
+          value = os.environ["SSH_CIDR"]
+
+          try:
+              network = ipaddress.IPv4Network(value, strict=True)
+          except ValueError as error:
+              raise SystemExit(f"Invalid IPv4 CIDR: {error}")
+
+          if network.prefixlen != 32:
+              raise SystemExit("SSH access must be restricted to one IPv4 address (/32)")
+
+          if not network.network_address.is_global:
+              raise SystemExit("Use a publicly routable IPv4 address")
+
+          print(f"Validated SSH CIDR: {network}")
+          PY
 
       - name: Generate saved plan
         env:
@@ -54,4 +79,5 @@ jobs:
         run: terraform show -no-color tfplan
 
       - name: Apply saved plan
+        if: ${{ false }}
         run: terraform apply -input=false -lock-timeout=60s tfplan
