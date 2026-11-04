@@ -42,6 +42,17 @@ resource "aws_subnet" "public" {
     Name = "terraform-lab-public-subnet"
   }
 }
+
+resource "aws_subnet" "public_b" {
+  vpc_id                  = aws_vpc.lab.id
+  cidr_block              = "10.20.3.0/24"
+  availability_zone       = "eu-central-1b"
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "terraform-lab-public-subnet-b"
+  }
+}
 resource "aws_internet_gateway" "lab" {
   vpc_id = aws_vpc.lab.id
 
@@ -67,6 +78,12 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
+
+resource "aws_route_table_association" "public_b" {
+  subnet_id      = aws_subnet.public_b.id
+  route_table_id = aws_route_table.public.id
+}
+
 variable "allowed_ssh_cidr" {
   description = "IPv4 address range permitted to SSH into EC2"
   type        = string
