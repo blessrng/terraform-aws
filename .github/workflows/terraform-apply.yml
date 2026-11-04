@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       allowed_ssh_cidr:
-        description: "IPv4 CIDR allowed to access EC2 (e.g. 203.0.113.10/32)"
+        description: "IPv4 CIDR allowed to access EC2 (e.g. 95.91.246.16/32)"
         required: true
         type: string
       confirmation:
