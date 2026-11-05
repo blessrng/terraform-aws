@@ -185,7 +185,7 @@ resource "aws_instance" "web" {
 
 resource "aws_launch_template" "app" {
   name_prefix   = "terraform-lab-app-"
-  image_id      = data.aws_ami.ubuntu.root_device_name
+  image_id      = data.aws_ssm_parameter.ubuntu_ami.value
   instance_type = "t4g.micro"
 
   iam_instance_profile {
