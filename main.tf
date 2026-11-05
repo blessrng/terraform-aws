@@ -183,6 +183,44 @@ resource "aws_instance" "web" {
   ]
 }
 
+resource "aws_launch_template" "app" {
+  name_prefix   = "terraform-lab-app-"
+  image_id      = data.aws_ami.ubuntu.root_device_name
+  instance_type = "t4g.micro"
+
+  iam_instance_profile {
+    name = aws_iam_instance_profile.ec2_ssm.name
+  }
+
+  vpc_security_group_ids = [
+    aws_security_group.ec2.id
+  ]
+
+  block_device_mappings {
+    device_name = data.aws_ami.ubuntu.root_device_name
+
+    ebs {
+      volume_size = 8
+      volume_type = "gp3"
+    }
+  }
+
+  tag_specifications {
+    resource_type = "instance"
+
+    tags = {
+      Name = "terraform-lab-app"
+    }
+  }
+}
+
+data "aws_ami" "ubuntu" {
+  filter {
+    name   = "image-id"
+    values = [data.aws_ssm_parameter.ubuntu_ami.value]
+  }
+}
+
 output "ec2_public_ip" {
   description = "Public IPv4 address of our EC2 instance"
   value       = aws_instance.web.public_ip
