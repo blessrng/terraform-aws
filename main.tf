@@ -161,7 +161,7 @@ resource "aws_instance" "web" {
   ami                         = data.aws_ssm_parameter.ubuntu_ami.value
   instance_type               = "t4g.micro"
   subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.ec2.id]
+  vpc_security_group_ids      = [aws_security_group.app.id]
   key_name                    = "cloud-lab-key"
   associate_public_ip_address = true
   user_data = templatefile("${path.module}/user-data.sh", {
@@ -231,4 +231,51 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   from_port         = 8080
   to_port           = 8080
   ip_protocol       = "tcp"
+}
+
+resource "aws_security_group" "alb" {
+  name        = "terraform-lab-alb-sg"
+  description = "Security group for the public ALB"
+  vpc_id      = aws_vpc.lab.id
+
+  tags = {
+    Name = "terraform-lab-alb-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_http" {
+  security_group_id = aws_security_group.alb.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "tcp"
+  from_port   = 80
+  to_port     = 80
+}
+
+resource "aws_vpc_security_group_egress_rule" "alb_to_app" {
+  security_group_id            = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.app.id
+
+  ip_protocol = "tcp"
+  from_port   = 8080
+  to_port     = 8080
+}
+
+resource "aws_security_group" "app" {
+  name        = "terraform-lab-app-sg"
+  description = "Security group for private application instances"
+  vpc_id      = aws_vpc.lab.id
+
+  tags = {
+    Name = "terraform-lab-app-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
+  security_group_id            = aws_security_group.app.id
+  referenced_security_group_id = aws_security_group.alb.id
+
+  ip_protocol = "tcp"
+  from_port   = 8080
+  to_port     = 8080
 }
