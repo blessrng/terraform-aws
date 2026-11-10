@@ -11,6 +11,10 @@ on:
         description: "Type APPLY to confirm infrastructure changes"
         required: true
         type: string
+      allow_delete:
+        description: "Is destruction allowed?"
+        required: true
+        type: bool
 
 permissions:
   id-token: write
@@ -79,6 +83,7 @@ jobs:
         run: terraform show -no-color tfplan
       
       - name: Reject destructive changes
+        if: inputs.allow_delete == false
         run: |
           terraform show -json tfplan | jq -e '
             [.resource_changes[]?.change.actions

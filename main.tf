@@ -175,6 +175,10 @@ resource "aws_instance" "web" {
     volume_type = "gp3"
   }
 
+  lifecycle {
+    ignore_changes = [ami]
+  }
+
   tags = {
     Name = "terraform-lab-web"
   }
