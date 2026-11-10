@@ -161,7 +161,7 @@ resource "aws_instance" "web" {
   ami                         = data.aws_ssm_parameter.ubuntu_ami.value
   instance_type               = "t4g.micro"
   subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.app.id]
+  vpc_security_group_ids      = [aws_security_group.ec2.id]
   key_name                    = "cloud-lab-key"
   associate_public_ip_address = true
   user_data = templatefile("${path.module}/user-data.sh", {
@@ -193,7 +193,7 @@ resource "aws_launch_template" "app" {
   }
 
   vpc_security_group_ids = [
-    aws_security_group.ec2.id
+    aws_security_group.app.id
   ]
 
   block_device_mappings {
