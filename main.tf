@@ -130,6 +130,11 @@ variable "allowed_ssh_cidr" {
   type        = string
 }
 
+variable "app_ami_id" {
+  description = "Custom application AMI built by Packer"
+  type        = string
+}
+
 resource "aws_security_group" "ec2" {
   name        = "terraform-lab-ec2-sg"
   description = "Firewall for the Terraform lab EC2 instance"
@@ -189,7 +194,7 @@ resource "aws_instance" "web" {
 
 resource "aws_launch_template" "app" {
   name_prefix   = "terraform-lab-app-"
-  image_id      = data.aws_ssm_parameter.ubuntu_ami.value
+  image_id      = var.app_ami_id
   instance_type = "t4g.micro"
 
   iam_instance_profile {
@@ -282,4 +287,94 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
   ip_protocol = "tcp"
   from_port   = 8080
   to_port     = 8080
+}
+
+
+# asg 
+
+resource "aws_autoscaling_group" "app" {
+  name = "terraform-lab-app-asg"
+
+  min_size         = 0
+  max_size         = 2
+  desired_capacity = 0
+
+  target_group_arns         = [aws_lb_target_group.app.arn]
+  health_check_type         = "ELB"
+  health_check_grace_period = 120
+
+  vpc_zone_identifier = [
+    aws_subnet.private_a.id,
+    aws_subnet.private_b.id
+  ]
+
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = aws_launch_template.app.latest_version
+  }
+
+  tag {
+    key                 = "Name"
+    value               = "terraform-lab-asg-instance"
+    propagate_at_launch = true
+  }
+}
+
+resource "aws_lb_target_group" "app" {
+  name        = "terraform-lab-app-tg"
+  port        = 8080
+  protocol    = "HTTP"
+  vpc_id      = aws_vpc.lab.id
+  target_type = "instance"
+
+
+  health_check {
+    path                = "/health"
+    protocol            = "HTTP"
+    matcher             = "200"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+}
+# alb
+resource "aws_lb" "app" {
+  count              = var.enable_alb ? 1 : 0
+  name               = "terraform-lab-app-alb"
+  internal           = false
+  load_balancer_type = "application"
+
+  security_groups = [
+    aws_security_group.alb.id
+  ]
+
+  subnets = [
+    aws_subnet.public.id,
+    aws_subnet.public_b.id
+  ]
+
+  enable_deletion_protection = false
+
+  tags = {
+    Name = "terraform-lab-app-alb"
+  }
+}
+
+resource "aws_lb_listener" "http" {
+  count             = var.enable_alb ? 1 : 0
+  load_balancer_arn = aws_lb.app[0].arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
+  }
+}
+
+variable "enable_alb" {
+  description = "Whether to deploy the application load balancer"
+  type        = bool
+  default     = false
 }
